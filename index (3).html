@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VLL Cold Chain</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0d2461;--blue:#1f5fbf;--pale:#f1f4fa;--line:#e1e6f0;--mute:#63708a;--red:#d63a3a;--amber:#d98e00;--teal:#00897b}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:#14213d;font:14px/1.45 "Plus Jakarta Sans",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:9;background:var(--navy);color:#fff;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 20px}
+header b{font-size:18px}nav{display:flex;gap:4px;background:#ffffff1f;padding:4px;border-radius:99px;flex-wrap:wrap}
+nav button{background:none;border:0;color:#fff;padding:7px 16px;border-radius:99px}nav button[aria-current=true]{background:#fff;color:var(--navy)}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--navy);padding:10px 14px}
+button.p{background:var(--navy);border-color:var(--navy);color:#fff}button.d{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.4;cursor:default}
+main{max-width:1200px;margin:auto;padding:18px}h2{font-size:15px;margin:0 0 10px;color:var(--navy)}p{margin:4px 0}.m{color:var(--mute);font-size:12px}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 6px 20px #0d24610d;margin-bottom:14px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}.kpis .card{margin:0}.kpis b{display:block;font-size:28px;color:var(--navy)}
+.cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}@media(max-width:800px){.cols{grid-template-columns:1fr}}
+#map{height:420px;border-radius:12px;background:var(--pale);z-index:0}
+.alert{border-left:4px solid var(--amber);background:var(--pale);border-radius:8px;padding:10px;margin-bottom:8px}.alert.r{border-color:var(--red);background:#fdeeee}
+.app{max-width:420px;margin:auto}.big{font-size:64px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.gauge{position:relative;height:12px;border-radius:9px;background:linear-gradient(90deg,#9cc3f5 20%,#9ed8ce 20% 80%,#f3aaaa 80%);margin:10px 0 4px}
+.gauge i{position:absolute;top:-5px;width:6px;height:22px;margin-left:-3px;background:var(--navy);border-radius:3px;transition:left .8s}
+.stack{display:grid;gap:8px}.steps{list-style:none;padding:0;margin:0}.steps li{border-left:3px solid var(--teal);padding:0 0 12px 12px}.steps li.todo{border-color:var(--line);color:var(--mute)}
+input{font:inherit;font-size:26px;letter-spacing:12px;text-align:center;width:100%;padding:8px;border:1.5px solid var(--line);border-radius:10px;margin:8px 0}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:10px;margin:8px 0}.bar span{width:80px}.bar i{height:12px;background:var(--blue);border-radius:6px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:99px;z-index:9999;width:max-content;max-width:90%}
+</style></head><body>
+<header><b>VLL Cold Chain</b><nav id="nav"></nav></header><main>
+
+<div id="v0">
+<div class="kpis" id="kpis"></div>
+<div class="cols"><div class="card"><h2>Live routes, 24 vehicles</h2><p id="zones"></p><div id="map"></div></div>
+<div class="card"><h2>Active alerts</h2><div id="alerts"></div></div></div>
+<div class="cols"><div class="card"><h2>Partner scorecard</h2><table><tr><th>Partner</th><th>On-time</th><th>Records</th><th>Alarm</th></tr><tr><td>A</td><td>98%</td><td>100%</td><td>9 min</td></tr><tr><td>B</td><td>94%</td><td>97%</td><td>13 min</td></tr><tr><td>C</td><td>91%</td><td>92%</td><td style="color:var(--red)">18 min</td></tr></table></div>
+<div class="card"><h2>Excursion rate by stage</h2><div id="bars"></div></div></div>
+</div>
+
+<div id="v1" class="app"><div class="card"><p class="m">VLL-2041, Pune to Nashik</p><div class="big" id="t"></div><div class="gauge"><i id="g"></i></div><p class="m">Safe range 2–8°C</p><p id="eta"></p></div>
+<div class="alert" id="warn"></div>
+<div class="stack"><button class="p" id="ack" onclick="ack()">Acknowledge and act</button><button id="scan" onclick="scan(this,'VLL-2041 handover scanned')">Scan handover</button><button class="d" onclick="sos()">Emergency</button><button onclick="fault()">Demo: simulate a cooling fault</button></div></div>
+
+<div id="v2" class="app"><div class="card"><p class="m">PRT-1187, Nagpur to Gondia</p><div class="big" style="color:var(--teal)">5.1°C</div><div class="gauge"><i style="left:51%"></i></div><p class="m">Safe range 2–8°C, no alarms</p></div>
+<div class="card"><h2>Custody</h2><ul class="steps"><li>Received from VLL hub, 09:42</li><li>Batch B-7781 scanned</li><li class="todo" id="hand">Handover to customer</li></ul><div class="stack"><button class="p" onclick="scan(this,'PRT-1187 handover scanned');hand.className=''">Scan handover</button></div></div>
+<div class="card"><h2>Your scorecard</h2><p>On-time 97%, records 100%</p></div></div>
+
+<div id="v3" class="app"><div class="card"><p class="m">Your vaccine delivery</p><h2 id="arr" style="font-size:24px"></h2><p>Slot confirmed: 15:00 to 15:30</p></div>
+<div class="card"><h2>Confirm receipt</h2><p class="m">Demo OTP: 4821</p><input id="otp" maxlength="4" inputmode="numeric" aria-label="OTP"><div class="stack"><button class="p" onclick="otpGo()">Confirm receipt</button><button onclick="rec.hidden=!rec.hidden">View temperature record</button></div><p id="rec" hidden>13:00 · 4.5°C<br>13:30 · 4.7°C<br>14:00 · 4.6°C</p></div></div>
+<div id="toast" role="status" hidden></div>
+</main><script>
+const $=id=>document.getElementById(id);
+let tab=0,temp=4.6,eta=130,mins=0,faulty=false,state='ok',open=0,esc=false,hold=false,ctl=false,timer;
+const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3000)};
+function show(i){tab=i;[0,1,2,3].forEach(k=>$('v'+k).hidden=k!==i);$('nav').innerHTML=['Control room','Driver','Partner','Customer'].map((n,k)=>`<button aria-current="${k===i}" onclick="show(${k})">${n}</button>`).join('');if(i===0&&map)setTimeout(()=>map.invalidateSize(),0)}
+$('bars').innerHTML=[['Loading',.6],['Storage',.9],['Transit',2.1],['Final mile',1.6]].map(b=>`<div class="bar"><span>${b[0]}</span><i style="width:${b[1]*30}%"></i>${b[1]}%</div>`).join('');
+$('kpis').innerHTML=[['On-time delivery','96%','97% or more'],['Temperature records','99%','100%'],['Alarm acknowledgement','12 min','15 min or less'],['Excursion closure','2.4 days','2 days or less'],['Delivery confirmation','1.5 h','2 h or less'],['Handover scans','98%','100%']].map(k=>`<div class="card"><span class="m">${k[0]}</span><b>${k[1]}</b><span class="m">Target ${k[2]}</span></div>`).join('');
+const R=[[[18.52,73.86],[19.12,73.97],[19.57,74.21],[19.85,74],[20,73.79]],[[21.15,79.09],[21.17,79.65],[21.09,79.99],[21.46,80.2]],[[18.52,73.86],[18.83,74.37],[19.09,74.74],[19.88,75.34]],[[18.52,73.86],[18.75,73.41],[18.99,73.12],[19.08,72.88]]];
+const at=(p,f)=>{const x=f*(p.length-1),i=Math.floor(x),r=x-i;return[0,1].map(a=>p[i][a]+(p[i+1][a]-p[i][a])*r)};
+let map,dots=[],main;
+if(window.L){map=L.map('map',{scrollWheelZoom:false});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);
+map.fitBounds(R.flat());
+R.forEach(p=>L.polyline(p,{color:'#0d2461',weight:3,opacity:.6}).addTo(map));
+const dot=(k,f,c,n)=>{const d={p:R[k],f,m:L.circleMarker(at(R[k],f),{radius:7,color:'#fff',weight:2,fillColor:c,fillOpacity:1}).bindTooltip(n).addTo(map)};dots.push(d);return d};
+for(let i=0;i<21;i++)dot(i%4,((i*.618)%1)*.99,'#00897b','Vehicle '+(i+1));
+main=dot(0,.25,'#00897b','VLL-2041');dot(1,.6,'#d98e00','PRT-1187: missed scan');dot(2,.55,'#d63a3a','VLL-2077: no acknowledgement');
+[['All zones',R.flat()],['Pune-Mumbai',R[3]],['Nashik-Aurangabad',[[20,73.79],[19.88,75.34]]],['Nagpur-Vidarbha',R[1]]].forEach(z=>{const b=document.createElement('button');b.textContent=z[0];b.style.margin='0 6px 6px 0';b.onclick=()=>map.fitBounds(z[1]);$('zones').appendChild(b)});
+}else $('map').textContent='The map needs an internet connection.';
+function fault(){if(faulty)return;faulty=true;state='warn';open=0;esc=false;toast('Cooling fault started on VLL-2041');draw()}
+function ack(){faulty=false;state='ok';esc=false;toast('Alert acknowledged');draw()}
+function sos(){state='alarm';esc=true;toast('Escalation team alerted');draw()}
+function scan(b,t){b.textContent='Handover scanned';b.disabled=true;toast(t)}
+function closeCase(){if(temp>8)return toast('Still above 8°C. Acknowledge and let it cool.');hold=false;toast('Investigation closed');draw()}
+function otpGo(){if(hold)return toast('Batch is on hold for a quality check');toast($('otp').value==='4821'?'Receipt confirmed':'That code doesn’t match. Try again.')}
+function draw(){const c=temp>8?'var(--red)':temp>=7?'var(--amber)':'var(--teal)';
+$('t').textContent=temp.toFixed(1)+'°C';$('t').style.color=c;$('g').style.left=temp*10+'%';
+$('eta').textContent=`ETA 14:20, ${Math.floor(eta/60)}h ${eta%60}m away`;
+$('warn').hidden=state==='ok'&&!hold;$('warn').className='alert'+(state==='alarm'||hold?' r':'');
+$('warn').textContent=hold?'Stock on hold. Do not hand over.':esc?'Escalated to Pune control.':'Warning: check the cooling unit.';
+$('ack').disabled=state==='ok';
+if(main)main.m.setStyle({fillColor:state==='alarm'?'#d63a3a':state==='warn'?'#d98e00':'#00897b'});
+const a=(r,t,x='')=>`<div class="alert ${r?'r':''}">${t}${x}</div>`;
+$('alerts').innerHTML=(state==='ok'?'':a(state==='alarm',`<b>VLL-2041</b><br>${esc?'Escalated':'Temperature rising'}, ${temp.toFixed(1)}°C`))+(hold?a(1,'<b>Batch on hold</b><br>Pune Quality, due in 2 working days<br>','<button onclick="closeCase()">Close investigation</button>'):'')+a(0,'<b>PRT-1187</b><br>Missed scan, partner')+a(1,'<b>VLL-2077</b><br>'+(ctl?'With escalation team':'Not acknowledged<br>'),ctl?'':'<button class="d" onclick="ctl=true;draw()">Escalate</button>');
+$('arr').textContent=mins<28?`Arriving in ${28-mins} minutes`:'Your delivery is here'}
+setInterval(()=>{mins++;eta=Math.max(0,eta-1);const before=temp;
+temp=faulty?Math.min(9.4,temp+.15):Math.max(4.6,temp-.4);
+if(faulty){if(temp>8){hold=true;state='alarm'}if(++open===15){esc=true;state='alarm';toast('No response in 15 min: escalated')}}
+dots.forEach(d=>{d.f=(d.f+.002)%1;d.m.setLatLng(at(d.p,d.f))});
+if(faulty||temp!==before||mins%10===0)draw();
+$('arr').textContent=mins<28?`Arriving in ${28-mins} minutes`:'Your delivery is here';$('eta').textContent=`ETA 14:20, ${Math.floor(eta/60)}h ${eta%60}m away`},1000);
+show(0);draw();
+</script></body></html>
